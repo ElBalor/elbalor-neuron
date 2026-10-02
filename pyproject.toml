@@ -1,0 +1,52 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "elbalor-neuron"
+version = "0.1.0"
+description = "Complex-valued metabolic neuron with phase-space conservation and Complex-STDP memory for lifelong learning."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [
+    { name = "Eric Yaka" }
+]
+keywords = [
+    "continual-learning",
+    "complex-neural-networks",
+    "stdp",
+    "catastrophic-forgetting",
+    "metabolic-plasticity",
+    "wirtinger",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "torch>=2.0",
+    "numpy>=1.21",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7", "build", "twine"]
+
+# URLs commented out until the repo exists. Uncomment and replace
+# <your-handle> when you push to GitHub.
+# [project.urls]
+# Homepage = "https://github.com/<your-handle>/elbalor-neuron"
+# Repository = "https://github.com/<your-handle>/elbalor-neuron"
+# "Bug Tracker" = "https://github.com/<your-handle>/elbalor-neuron/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["necro"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

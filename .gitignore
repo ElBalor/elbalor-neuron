@@ -1,0 +1,21 @@
+__pycache__/
+*.pyc
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+
+# training artifacts stay on disk, not in the package repo
+transformer/runs/
+transformer/wandb/
+benchmarks/data/
+*.pt
+*.pth
+*.ckpt
+*.mat
+*.tar.gz
+*.h5
+wandb/
+
+# raw training corpus stays on disk
+transformer/tinystories.txt
