@@ -18,7 +18,7 @@ import numpy as np
 import torch, torch.nn as nn, torch.nn.functional as F
 from torch.utils.data import DataLoader, TensorDataset
 
-from necro import ArchD_MLP, project_gradients_orthogonal
+from elbalor import ArchD_MLP, project_gradients_orthogonal
 
 
 # ─────────────────────────────────────────────────────────────

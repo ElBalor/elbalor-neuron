@@ -1,6 +1,6 @@
 import torch
 import torch.nn.functional as F
-from necro import ArchD_MLP, project_gradients_orthogonal
+from elbalor import ArchD_MLP, project_gradients_orthogonal
 
 
 def test_fixed_mode_backward_compatible():

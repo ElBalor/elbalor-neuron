@@ -25,7 +25,7 @@ import torch, torch.nn as nn, torch.nn.functional as F
 from torch.utils.data import DataLoader, TensorDataset
 from torchvision import datasets
 
-from necro import ArchD_MLP, project_gradients_orthogonal
+from elbalor import ArchD_MLP, project_gradients_orthogonal
 
 
 TASKS = ["mnist", "fashionmnist", "svhn", "cifar10", "cifar100_10"]

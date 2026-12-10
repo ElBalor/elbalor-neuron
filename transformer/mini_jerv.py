@@ -14,7 +14,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from necro import (
+from elbalor import (
     ArchD_STDP_Linear,
     NecroComplexActivation,
     project_gradients_orthogonal,

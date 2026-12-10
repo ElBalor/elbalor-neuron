@@ -25,7 +25,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torch.utils.data import DataLoader, TensorDataset
 
-from necro import ArchD_CNN, project_gradients_orthogonal
+from elbalor import ArchD_CNN, project_gradients_orthogonal
 
 DATA_DIR = os.environ.get(
     "NECRO_BENCH_DATA",

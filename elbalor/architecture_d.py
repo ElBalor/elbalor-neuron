@@ -22,11 +22,21 @@ Inference-time continual learning:
 import math
 import torch
 import torch.nn as nn
+from ._dtype import ComplexStateModule
 from .activation import NecroComplexActivation
 from .causal_graph import CausalGraph
 
 
-class ArchD_STDP_Linear(nn.Module):
+class ArchD_STDP_Linear(ComplexStateModule):
+    """Complex STDP memory core.
+
+    Subclasses :class:`~elbalor._dtype.ComplexStateModule` because its thermal
+    state, ``phase_mem`` and the ``C_*`` matrices are rebuilt into complex
+    tensors with ``torch.complex`` on every step: cast to bf16 they raise
+    "Expected both inputs to be Half, Float or Double tensors", so the guard
+    pins the complex tracks to complex64 and their real companions to float32.
+    """
+
     def __init__(self, in_features, out_features, num_tasks=None,
                  stiffness=10.0, decay=0.999, tau_freeze=0.3,
                  phi_phase=0.999, p_min=0.0,

@@ -17,7 +17,7 @@ import math
 import torch
 import torch.nn.functional as F
 
-from necro import ArchD_STDP_Linear
+from elbalor import ArchD_STDP_Linear
 
 
 # ─────────────────────────────────────────────────────────────

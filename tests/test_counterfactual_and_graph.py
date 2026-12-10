@@ -3,7 +3,7 @@
 import torch
 import torch.nn.functional as F
 
-from necro import ArchD_STDP_Linear, CausalGraph
+from elbalor import ArchD_STDP_Linear, CausalGraph
 
 
 def _cx(b, f): return torch.randn(b, f, dtype=torch.cfloat)

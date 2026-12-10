@@ -1,11 +1,11 @@
 [build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
 
 [project]
 name = "elbalor-neuron"
-version = "0.1.0"
-description = "Complex-valued metabolic neuron with phase-space conservation and Complex-STDP memory for lifelong learning."
+version = "0.2.6"
+description = "Complex-valued metabolic neuron with phase-space conservation, Complex-STDP memory and direction-preserving gradient reserve."
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
@@ -19,9 +19,10 @@ keywords = [
     "catastrophic-forgetting",
     "metabolic-plasticity",
     "wirtinger",
+    "causal-inference",
 ]
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Science/Research",
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
@@ -38,15 +39,12 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest>=7", "build", "twine"]
 
-# URLs commented out until the repo exists. Uncomment and replace
-# <your-handle> when you push to GitHub.
-# [project.urls]
-# Homepage = "https://github.com/<your-handle>/elbalor-neuron"
-# Repository = "https://github.com/<your-handle>/elbalor-neuron"
-# "Bug Tracker" = "https://github.com/<your-handle>/elbalor-neuron/issues"
+[project.urls]
+"Homepage" = "https://github.com/ElBalor/Elbalor-Neuron"
+"Bug Tracker" = "https://github.com/ElBalor/Elbalor-Neuron/issues"
 
-[tool.hatch.build.targets.wheel]
-packages = ["necro"]
+[tool.setuptools]
+packages = ["elbalor"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

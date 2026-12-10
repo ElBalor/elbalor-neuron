@@ -1,16 +1,39 @@
-# necro-neuron
+# Elbàlor Neuron
+
+[![PyPI](https://img.shields.io/badge/pip%20install-elbalor--neuron-blue)](https://pypi.org/project/elbalor-neuron/)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23370897.svg)](https://doi.org/10.5281/zenodo.23370897)
 
 **The Elbàlor Neuron** complex metabolic activation for lifelong learning with phase-space conservation, orthogonal weight freezing, Complex-STDP memory, and Pearl rungs 1–3 causality.
 
-Continual learning with near-zero forgetting and no replay, no EWC, no external regularizers. True inference-time continual learning: the base skeleton stays frozen, the memory layer keeps learning.
+**Paper on Zenodo:** [doi.org/10.5281/zenodo.23370897](https://doi.org/10.5281/zenodo.23370897)
+
+**The Elbàlor Neuron** — complex metabolic activation for lifelong learning with
+phase-space conservation, orthogonal weight freezing, Complex-STDP memory, and
+Pearl rungs 1–3 causality.
+
+Continual learning with near-zero forgetting and no replay, no EWC, no external
+regularisers. True inference-time continual learning: the base skeleton stays
+frozen, the memory layer keeps learning.
 
 > **Heat does not kill the signal. It redirects it.**
 
 ## Install
 
+```bash
+pip install elbalor-neuron
 ```
-pip install necro-neuron
+
+```python
+import elbalor            # the import name is `elbalor`
 ```
+
+> **Note on the name.** Earlier versions of this project were imported as
+> `necro`. That module name is now shipped as `elbalor`, because an unrelated
+> package already owns `necro` on PyPI and the two cannot coexist in one
+> environment. The migration is one line:
+> `from necro import X` → `from elbalor import X`. Nothing else changed.
+
+Requires Python ≥ 3.9, PyTorch ≥ 2.0.
 
 ## Results
 
@@ -26,99 +49,187 @@ Beats Dense, EWC, SI, and SiLU CNN in both metrics.
 
 ```python
 import torch
-import torch.nn.functional as F
-from necro import ArchD_MLP, project_gradients_orthogonal
+from elbalor import ArchD_MLP
 
 model = ArchD_MLP(input_dim=784, hidden_dims=(256, 256),
                   output_dim=10, num_tasks=5)
 
 # Per-task optimizer (mandatory — see paper §5.1)
-optimizer = torch.optim.SGD(
-    model.get_task_parameters(task_idx=0),
-    lr=1e-2, momentum=0.9,
-)
+optimizer = torch.optim.SGD(model.parameters(), lr=0.01)
 
-x = torch.randn(32, 784)
-y = torch.randint(0, 10, (32,))
-
-logits = model(x, task_idx=0)
-loss = F.cross_entropy(logits, y)
-loss.backward()
-
-# Orthogonal projection (mandatory — see paper §5.3)
-project_gradients_orthogonal(model)
-
-optimizer.step()
-model.apply_therma_updates()
+for x, y, task_idx in loader:
+    optimizer.zero_grad()
+    loss = torch.nn.functional.cross_entropy(model(x, task_idx), y)
+    loss.backward()
+    optimizer.step()
 ```
 
-## The three plumbing mechanisms
+## What's inside
 
-The neuron alone is not sufficient. Three mechanisms are structurally required:
-
-1. **Per-task optimizer** — `model.get_task_parameters(t)` excludes prior tasks' heads entirely. Without this, Task 0 collapses to 0.00%.
-2. **Thermal snapshot/restore** — `model.snapshot()` / `model.restore()` around eval. Without this, measuring a task rewrites the state its head was trained against.
-3. **Orthogonal gradient projection** — `project_gradients_orthogonal(model)` after backward. Without this, blocked gradients leak back into the weight.
-
-Remove any one and the mechanism fails.
-
-## Optimizer
-
-**SGD with momentum.** Not AdamW. AdamW's variance rescaling destroys the metabolic gradient conservation. See paper §3.5.3.
-
-## Causality — Pearl rungs 1, 2, 3
-
-The neuron performs its own interventions. Three complex memory matrices, written from three different activations in every training forward pass:
-
-| Rung | Memory | Question |
-|---|---|---|
-| 1 | `C_obs` | `P(j \| i)` — observational association |
-| 2 | `C_do` | `P(j \| do(i))` — interventional effect |
-| — | `C_struct` | cross-domain invariant edges |
-
-The intervention is *performed*, not inferred. `_intervene_input` forces a random subset of input features to a fixed value, runs a second forward, and writes `C_do` from the intervened activation. The two matrices accumulate different statistics. A control test proves the difference disappears when `do_self_intervention=False`.
-
-Rung 3 (counterfactual) is exposed via `counterfactual_query`, which runs Pearl's three-step abduction → action → prediction procedure against the observed context.
-
-An explicit graph is available via `build_graph`, giving you `parents()`, `children()`, `do_surgery()`, `adjacency_matrix()`, and `top_edges()` over the memory.
-
-## Inference-time continual learning
-
-Set `inference_learning=True`. The base weights stay frozen, but the memory layer keeps writing during `model.eval()`:
-
-- `C_obs`, `C_do`, `phase_mem`, `thermal_mag` all continue to update
-- No optimizer, no backward pass, no task labels
-- Autonomy gates regulate learning turn-by-turn
-
-**Boring-Shit Filter.** If activity drops below `boredom_threshold` (default 0.25), `psi = 0` — nothing worth learning this turn.
-
-**Brain-Rot Shield.** If `thermal_mag.max()` exceeds `overheat_threshold` (default 0.95), `psi` goes negative — anti-Hebbian, actively eroding `C` to reject noise.
-
-Otherwise `psi` stays at its trained value and memory grows.
-
-## Task bias modes
-
-| Mode | Behavior |
+| Class | What it is |
 |---|---|
-| `"fixed"` | One bias vector per task. Requires `num_tasks`. Original behavior. |
-| `"none"` | No task bias. Shared bias only. |
-| `"emergent"` | Single shared bias. Task partitioning emerges from the thermal state — no task index at inference. |
-
-`emergent` is what enables open-ended continual learning. Call `model(x)` with no task identity; the layer figures out the subspace from the input itself.
-
-## Architectures
-
-| Class | Description |
-|---|---|
-| `NecroComplexActivation` | Complex metabolic activation with Wirtinger backward |
-| `NecroComplexLinear` | Base complex linear with thermal state |
+| `NecroComplexActivation` | the metabolic activation and its Wirtinger backward |
+| `NecroComplexLinear` | complex linear layer |
 | `PhaseReserveLinear` | Architecture A — local phase reserve |
 | `PhaseMemoryLinear` | Architecture B — global phase memory matrix |
-| `PerNeuronSTDPLinear` | Architecture C — timing-based STDP (v3) |
+| `PerNeuronSTDPLinear` | Architecture C — timing-based STDP |
 | `ArchD_STDP_Linear` | Architecture D — anti-rupture, Complex-STDP, Pearl rungs 1–3 |
 | `ArchD_Conv2d` | Architecture D — spatial (per-channel-per-position) version |
-| `ArchD_MLP` | Full MLP wrapper with per-task heads |
-| `CausalGraph` | Explicit DAG over `C_obs` / `C_do` |
+| `ArchD_MLP` | full MLP wrapper with per-task heads |
+| `CausalGraph` | explicit DAG over `C_obs` / `C_do` |
+| `ALSGate` | Adaptive Leaky Spiking on `|z|`, phase-preserving |
+| `ElbalorNeuron` | QSA-shaped front end around `ArchD_STDP_Linear` |
+| `GradientReserve` | direction-preserving store for the refused gradient |
+
+## The three rungs
+
+Everything the neuron *thinks* lives in three complex memory matrices — which is
+why "understand its own architecture" is a real claim here: the self-model is
+stored in the same matrices it reasons with.
+
+| Matrix | Rung | Meaning |
+|---|---|---|
+| `C_obs` | 1 | observational association, `P(j | i)` |
+| `C_do` | 2 | interventional effect, `P(j | do(i))` |
+| `C_struct` | 3 | cross-domain invariant mechanisms |
+
+Rung 3 is Pearl's abduction–action–prediction:
+`U = y_obs − f_obs(a_obs)`, then `y_cf = f_do(a_do) + U`.
+
+## The ALS gate
+
+Adaptive Leaky Spiking on the complex magnitude. A neuron that fires often raises
+its own threshold — the sparsity contract — while leaving phase untouched, so
+QSA's `|<q|k>|²` readout is unaffected by how sparse the layer is.
+
+```python
+from elbalor import ElbalorNeuron
+
+neuron = ElbalorNeuron(d_model=512, spike_threshold=0.6, leak=0.1)
+out = neuron(x)                     # (B, T, d_model) real
+out, spikes = neuron(x, return_spikes=True)
+
+print(neuron.describe())            # rung weights, spike rate, graph summary
+graph = neuron.graph(threshold=0.01)
+```
+
+## Where the refused gradient goes
+
+ArchD splits every incoming gradient into an accepted part (`g·p`, which reaches
+the weight) and a blocked part (`g·(1−p)`, which does not). `phase_mem` already
+consumes the blocked **magnitude** — one scalar per feature. That is enough to
+move a phase, but it cannot tell a reversal from a repeat: `+0.7` and `−0.7` have
+the same magnitude and opposite meaning.
+
+`GradientReserve` keeps the **vector**, with direction and mass in separate
+channels so decay bleeds off energy without smearing the direction:
+
+```
+v ← φ·v + (1−φ)·Σ_t blocked        direction carrier
+m ← φ·m + (1−φ)·|Σ_t blocked|      mass carrier
+```
+
+```python
+from elbalor import GradientReserve
+
+reserve = GradientReserve.from_layer(layer)       # sizes itself from the layer
+reserve.accumulate(grad, p=layer_permeability)    # the same split ArchD used
+
+reserve.direction()        # unit vector — what was refused, not how much
+reserve.delta_C()          # (small_dim, small_dim), ready for _update_C_do
+reserve.release_into(layer)  # writes C_do, then empties itself
+```
+
+The release is
+`dC = mean(m) · (u·1ᵀ + 1·uᵀ)/2` with `u = normalize(Pᵀ·v̂)` and `P`
+semi-orthogonal, so it is an isometry onto the compressed subspace. Note the
+deliberate absence of `u·uᵀ`: an outer product of a vector with itself is
+sign-blind (`u·uᵀ == (−u)(−u)ᵀ`), so a refused gradient and its exact opposite
+would write the same matrix. The two-term form is linear in `u`, so reversing the
+refusal reverses the update.
+
+It lands in `C_do` — the interventional matrix — never in `weight`. The frozen
+base stays frozen, and the refused gradient becomes an association the neuron
+can act on instead of a number that gets thrown away. `phase_mem`, `C_obs`,
+`C_struct` and the thermal state are untouched: they are separate states and
+stay that way.
+
+### The conservative complex reserve (0.2.2)
+
+`GradientReserve` keeps a *real* direction and releases into `C_do`. It does not
+preserve the blocked gradient's complex phase, and it does not return learning
+to the weights. `ElbalorGradientReserve` does both, in the complex field:
+
+```
+G_t = G_parallel + G_blocked
+R_t <- decay * R_{t-1} + G_blocked        cfloat, sign and phase intact
+G_t = G_parallel + alpha * T(R_t)         alpha = release_rate
+```
+
+```python
+from elbalor import (ElbalorGradientReserve, unitary_transport,
+                     project_gradients_orthogonal_with_reserve)
+
+reserves = {name: ElbalorGradientReserve.from_parameter(p)
+            for name, p in model.named_parameters()
+            if p.is_complex() and p.dim() >= 2}
+
+blocked = project_gradients_orthogonal_with_reserve(model, reserve=reserves)
+# the gradients reaching the optimizer are bit-identical to ArchD's own
+# projection; the stripped part is now kept instead of discarded
+
+r = reserves["fc1.weight"]
+released = r.release(*unitary_transport(r.reserve.shape[0]))
+```
+
+Two transport laws, two different invariants — pick by what must survive:
+
+| transport | preserves | debit |
+|---|---|---|
+| `unitary_transport(n)` | `\|R\|` with `U^H U = I` | `U^H(released)` |
+| `conservative_transport(n)` | `1^T R` with `1^T P = 1^T` | identity |
+
+`P` is column-stochastic and not invertible, so its debit is the identity:
+because `1^T P R = 1^T R`, removing the released amount *is* the conserved
+amount. Debiting `P^T` would silently destroy the sum.
+
+Four states stay separate: `reserve`, `phase_memory`, `thermal_state`, `weight`.
+The phase summary in `accumulate()` is deliberately *not* the reserve — an angle
+is not a conserved quantity, and it is never a stand-in for the gradient.
+
+### Closing the loop: momentum, weight decay, optimizer state (0.2.3)
+
+`release()` hands back the transported amount; `inject_reserve_release()` puts
+it into the training step. It adds to `param.grad` and never writes
+`param.data`, so momentum, weight decay, clipping and every other piece of
+optimizer state see the release as ordinary gradient — counted once, by the
+optimizer that owns it.
+
+```python
+optimizer.zero_grad()
+loss = criterion(model(x), y)
+loss.backward()
+
+project_gradients_orthogonal_with_reserve(model, reserves)          # capture
+inject_reserve_release(model, reserves, *unitary_transport(n))      # release
+
+optimizer.step()
+```
+
+Two invariants are enforced here rather than assumed:
+
+1. `project_to_tangent()` sends the release through the legal complement of
+each weight row — the same split that refused it — so the constraint that
+blocked the signal still holds after it is returned.
+2. the reserve is debited by the dual amount, so a signal is never both applied
+and kept.
+
+`release_rate=0` reproduces the no-reserve step bit-for-bit (checked against an
+identical control run). Injection touches **gradients only**: `phase_mem`,
+`C_obs`, `C_do`, `C_struct` and the thermal state are byte-identical before and
+after it, on a real `ArchD_MLP`, inside the suite.
+
+Existing behaviour is unchanged unless you construct a reserve and pass it in.
 
 ## Inference-time API
 
@@ -150,11 +261,32 @@ print(graphs["fc1"].summary())
 
 ## Tests
 
-```
-python -m pytest
+```bash
+python -m pytest tests/ -q      # 119 tests
 ```
 
-96 tests across seven files verify every mechanism in the paper: Wirtinger backward correctness, permeability mask behavior, thermal freeze, graduated defense, LTP/LTD phase interference, observational vs interventional memory separation, rung-3 counterfactual, explicit graph operations, inference-time continual learning, and the three plumbing mechanisms.
+Across eight files: Wirtinger backward correctness, permeability mask behaviour,
+thermal freeze, graduated defence, LTP/LTD phase interference, observational vs
+interventional memory separation, rung-3 counterfactual, explicit graph
+operations, inference-time continual learning, the three plumbing mechanisms —
+plus the 0.2.0 additions: the ALS gate leaving every channel argument untouched,
+its surrogate passing gradient, its threshold adapting, `ElbalorNeuron` staying
+read-only in eval, the reserve keeping a direction rather than a norm and
+carrying its sign through release, and `release_into` writing `C_do` while
+leaving `phase_mem` alone.
+
+The 0.2.2 reserve adds nine invariants, each checked in isolation: exact
+bit-for-bit retention at `decay=1`; sign and phase surviving a reversal;
+`phase_memory` provably unable to alter the reserve; `U` preserving the
+Frobenius norm; `P` preserving the column sums; identity release debiting
+exactly what it returns; adjoint release conserving the transported signal;
+the projection staying bit-identical with and without a reserve; and the
+captured component being exactly the `proj*W` that used to be discarded.
+
+0.2.3 adds the integration invariants: the tangent projection leaving the
+constraint intact, the release reaching the optimizer through momentum while
+staying legal, `release_rate=0` matching a no-reserve control exactly, and the
+full capture-release-step cycle on `ArchD_MLP` modifying nothing but gradients.
 
 ## Citation
 
@@ -165,11 +297,11 @@ python -m pytest
               Orthogonal Weight Freezing, and Complex-STDP Memory},
     author = {Yaka, Eric and {Elbàlor, The Digital Necromancer}},
     year   = {2026},
-    doi    = {10.5281/zenodo.TBD},
-    url    = {https://github.com/elbalor/necro-neuron}
+    doi    = {10.5281/zenodo.23370897},
+    url    = {https://doi.org/10.5281/zenodo.23370897}
 }
 ```
 
 ## License
 
-MIT.
+MIT © Eric Yaka (Elbàlor, The Digital Necromancer)

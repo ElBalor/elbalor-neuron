@@ -31,7 +31,10 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torch.utils.data import DataLoader, TensorDataset
 
-from necro import ArchD_MLP, project_gradients_orthogonal
+from elbalor import (ArchD_MLP, project_gradients_orthogonal,
+                     ElbalorGradientReserve, unitary_transport,
+                     project_gradients_orthogonal_with_reserve,
+                     inject_reserve_release)
 
 DATA_DIR = os.environ.get(
     "NECRO_BENCH_DATA",
@@ -122,10 +125,20 @@ def eval_task(model, loader, task_idx, device):
 # ----------------------------------------------------------------------
 # Training
 # ----------------------------------------------------------------------
-def train_task(model, train_loader, task_idx, epochs, is_archd, log_prefix, device):
-    opt = torch.optim.SGD(
-        model.get_task_parameters(task_idx), lr=1e-2, momentum=0.9
-    )
+def train_task(model, train_loader, task_idx, epochs, is_archd, log_prefix, device,
+               reserves=None, transport=None, pretrain_adamw=True):
+    params = model.get_task_parameters(task_idx)
+    # Your protocol: AdamW for the first data (pretraining), SGD + momentum for
+    # everything after (continual). They are different regimes and must not
+    # share an optimizer.
+    if task_idx == 0 and pretrain_adamw:
+        opt = torch.optim.AdamW(params, lr=1e-3, weight_decay=1e-2)
+        print(f"    {log_prefix} optimizer: AdamW lr=1e-3 wd=1e-2 (pretraining)",
+              flush=True)
+    else:
+        opt = torch.optim.SGD(params, lr=1e-2, momentum=0.9)
+        print(f"    {log_prefix} optimizer: SGD lr=1e-2 momentum=0.9 (continual)",
+              flush=True)
     model.train()
     t0 = time.time()
     for ep in range(epochs):
@@ -139,7 +152,17 @@ def train_task(model, train_loader, task_idx, epochs, is_archd, log_prefix, devi
             loss = F.cross_entropy(logits, yb)
             loss.backward()
             if is_archd:
-                project_gradients_orthogonal(model)
+                # Nothing is protected during pretraining: there is no frozen
+                # subspace yet, so nothing can be blocked and the reserve must
+                # stay empty. Reserve activates only once there is something
+                # to protect.
+                if reserves is None or task_idx == 0:
+                    project_gradients_orthogonal(model)
+                else:
+                    # capture the refused component, then send it back through
+                    # the legal complement, into the optimizer
+                    project_gradients_orthogonal_with_reserve(model, reserve=reserves)
+                    inject_reserve_release(model, reserves, *transport)
             opt.step()
             if is_archd:
                 model.apply_therma_updates()
@@ -152,13 +175,15 @@ def train_task(model, train_loader, task_idx, epochs, is_archd, log_prefix, devi
         )
 
 
-def run(model_kind, epochs, data_root, device):
+def run(model_kind, epochs, data_root, device, use_reserve=False,
+        pretrain_adamw=True):
     torch.manual_seed(0)
     np.random.seed(0)
     if device.type == "cuda":
         torch.cuda.manual_seed_all(0)
 
-    print(f"=== {model_kind.upper()} : 2-task MNIST -> FashionMNIST ===", flush=True)
+    label = model_kind.upper() + ("+RESERVE" if use_reserve else "")
+    print(f"=== {label} : 2-task MNIST -> FashionMNIST ===", flush=True)
     print(f"    device: {device}", flush=True)
 
     (x0, y0), (x0t, y0t) = load_dataset("mnist", data_root)
@@ -177,12 +202,28 @@ def run(model_kind, epochs, data_root, device):
         model = DenseMLP(num_tasks=2, hidden=256)
     model = model.to(device)
 
+    reserves = None
+    if is_archd and use_reserve:
+        reserves = {n: ElbalorGradientReserve.from_parameter(p)
+                    for n, p in model.named_parameters()
+                    if p.is_complex() and p.dim() >= 2}
+        n_rows = list(reserves.values())[0].reserve.shape[0]
+        transport = unitary_transport(n_rows, seed=0,
+                                      device=next(model.parameters()).device)
+        print(f"    conservative complex reserve: ON {list(reserves)}", flush=True)
+        print(f"    transport: unitary {n_rows}x{n_rows}, release_rate=0.1, decay=0.95",
+              flush=True)
+    else:
+        transport = None
+
     snapshots = {}
     r = {}
 
     # ---- Task 0 ----
     print("[Task 0: MNIST] training...", flush=True)
-    train_task(model, loaders[0][0], 0, epochs, is_archd, "T0", device)
+    train_task(model, loaders[0][0], 0, epochs, is_archd, "T0", device,
+               reserves=reserves, transport=transport,
+               pretrain_adamw=pretrain_adamw)
     if is_archd:
         snapshots[0] = model.snapshot()
 
@@ -194,7 +235,9 @@ def run(model_kind, epochs, data_root, device):
 
     # ---- Task 1 ----
     print("[Task 1: FashionMNIST] training...", flush=True)
-    train_task(model, loaders[1][0], 1, epochs, is_archd, "T1", device)
+    train_task(model, loaders[1][0], 1, epochs, is_archd, "T1", device,
+               reserves=reserves, transport=transport,
+               pretrain_adamw=pretrain_adamw)
     if is_archd:
         snapshots[1] = model.snapshot()
 
@@ -217,7 +260,7 @@ def run(model_kind, epochs, data_root, device):
     forgetting_t0 = r[(0, 0)] - r[(0, 1)]
     avg_final = (r[(0, 1)] + r[(1, 1)]) / 2
     print(flush=True)
-    print(f"--- {model_kind.upper()} summary ---", flush=True)
+    print(f"--- {label} summary ---", flush=True)
     print("Accuracy matrix R[i,j] = acc on task i after training task j:", flush=True)
     print(f"  R = [[{r[(0, 0)]:.4f}, {r[(0, 1)]:.4f}],", flush=True)
     print(f"       [   —   , {r[(1, 1)]:.4f}]]", flush=True)
@@ -232,6 +275,12 @@ if __name__ == "__main__":
                     choices=["elbalor", "dense", "both"])
     ap.add_argument("--epochs", type=int, default=5)
     ap.add_argument("--data-root", default=DATA_DIR)
+    ap.add_argument("--sgd-both", action="store_true",
+                    help="Reproduce the old protocol: SGD for every task, "
+                         "instead of AdamW pretrain then SGD continual.")
+    ap.add_argument("--reserve", action="store_true",
+                    help="Use the Conservative Complex Gradient Reserve "
+                         "(capture proj*W, release through transport).")
     ap.add_argument("--device", default="auto",
                     choices=["auto", "cpu", "cuda"],
                     help="Compute device. 'auto' picks cuda if available.")
@@ -243,7 +292,8 @@ if __name__ == "__main__":
         device = torch.device(args.device)
 
     if args.model in ("elbalor", "both"):
-        run("elbalor", args.epochs, args.data_root, device)
+        run("elbalor", args.epochs, args.data_root, device,
+            use_reserve=args.reserve, pretrain_adamw=not args.sgd_both)
         print(flush=True)
     if args.model in ("dense", "both"):
         run("dense", args.epochs, args.data_root, device)

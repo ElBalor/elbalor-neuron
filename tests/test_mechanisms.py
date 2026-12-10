@@ -18,7 +18,7 @@ import math
 import pytest
 import torch
 
-from necro import (
+from elbalor import (
     NecroComplexActivation,
     NecroComplexLinear,
     PhaseReserveLinear,

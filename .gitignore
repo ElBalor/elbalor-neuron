@@ -19,3 +19,11 @@ wandb/
 
 # raw training corpus stays on disk
 transformer/tinystories.txt
+
+# local junk: Word lock/backups, local tool state
+~$*
+*.bak*
+*.docx
+__huggingface_repos__.json
+Jervis-Lite_v1/
+hf_upload_jervis/
