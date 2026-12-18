@@ -24,6 +24,9 @@ from .architecture_c import PerNeuronSTDPLinear
 from .architecture_d import ArchD_STDP_Linear
 from .architecture_d_conv import ArchD_Conv2d
 from .model import ArchD_MLP
+from .graft import (ArchDBranch, apply_archd_mlp_branch,
+                    save_archd_branch, load_archd_branch,
+                    archd_param_report)
 from .orthogonal import project_gradients_orthogonal
 from .causal_graph import CausalGraph
 from .neuron import ALSGate, ALSComplexActivation, ElbalorNeuron, Rungs
@@ -33,7 +36,7 @@ from .reserve import (ElbalorGradientReserve, unitary_transport,
                       project_gradients_orthogonal_with_reserve,
                       project_to_tangent, inject_reserve_release)
 
-__version__ = "0.2.6"
+__version__ = "0.2.14"
 __author__ = "Eric Yaka (Elbàlor, The Digital Necromancer)"
 __description__ = (
     "Complex-valued metabolic neuron with phase-space conservation, "
@@ -49,6 +52,8 @@ __all__ = [
     "ArchD_STDP_Linear",
     "ArchD_Conv2d",
     "ArchD_MLP",
+    "ArchDBranch", "apply_archd_mlp_branch",
+    "save_archd_branch", "load_archd_branch", "archd_param_report",
     "project_gradients_orthogonal",
     "CausalGraph",
     "ALSGate",

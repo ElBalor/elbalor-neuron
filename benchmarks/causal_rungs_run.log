@@ -1,0 +1,38 @@
+CONFOUNDING (prob units; true do-effect)
+  query               true   assoc  v0.2.6     new
+  do(A) -> Y         0.000   1.000   0.000   0.004
+  do(Z) -> Y         1.000   1.000   0.000   1.000
+  do(Z) -> A         1.000   1.000   0.000   1.000
+
+CHAIN
+  query               true   assoc  v0.2.6     new
+  do(X) -> Y         1.000   1.000   0.000   1.000
+  do(Y) -> M         1.000   1.000   0.000   1.000
+  do(X) -> M         1.000   1.000   0.000   1.000
+  do(Y) -> X         0.000   1.000   0.000   0.004
+  do(M) -> Y         0.000   1.000   0.000  -0.001
+  do(M) -> X         0.000   1.000   0.000  -0.001
+
+MAE over all queries: {
+  "association": 0.4444444444444444,
+  "neuron_old_self_intervention": 0.5555553476488153,
+  "neuron_new_record_intervention": 0.008375730647529061
+}
+
+CAUSAL GRAPH (chain, C_do, threshold 0.1):
+  X -> Y  weight 1.000  phase 0.000
+  X -> M  weight 1.000  phase 0.000
+  Y -> M  weight 1.000  phase 0.000
+
+COUNTERFACTUAL: {
+  "task": "counterfactual",
+  "question": "X -> Y = 0.8 X + N(0, 0.3); do(X = 1) for each observed unit",
+  "slope_learned_C_do_X_Y": 0.7656999826431274,
+  "mae_activation_true": 0.04440471902489662,
+  "mae_activation_rung2_population": 0.22650247812271118,
+  "mae_activation_observational": 0.7991692423820496,
+  "calibration_g1": 0.8413447141647339
+}
+
+saved C:\Users\Heylel Yaka\Desktop\GRIMOIRE\Elbalor-Neuron\necro-neuron\benchmarks\causal_rungs_results.json
+EXIT=0

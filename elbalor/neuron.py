@@ -211,10 +211,45 @@ class ElbalorNeuron(nn.Module):
         c = self._complexify(x).reshape(-1, self.d_model)
         return self._run_core(c).abs()
 
+    # -- directed causal memory (0.2.7 core API, pass-through) -----------
+    @torch.no_grad()
+    def record_intervention(self, x_obs, x_do, feature, eta=1.0, tol=1e-6):
+        """Record a real experiment ``do(feature = value)`` into ``C_do``.
+
+        ``x_obs`` and ``x_do`` are inputs in the wrapper's d_model space
+        (real or complex, any leading shape). ``feature`` is a memory-subspace
+        index (``0 .. d_model // 4 - 1``). The write is the same directed total
+        effect ``ArchD_STDP_Linear.record_intervention`` documents.
+        """
+        c_obs = self._complexify(x_obs).reshape(-1, self.d_model)
+        c_do = self._complexify(x_do).reshape(-1, self.d_model)
+        self.core.record_intervention(c_obs, c_do, feature, eta=eta, tol=tol)
+
+    @torch.no_grad()
+    def intervene(self, activation_real, feature, value):
+        """Rung 2/3 readout: ``m + (value - m_feature) * C_do[feature]``."""
+        return self.core.intervene(activation_real, feature, value)
+
+    def override_belief(self, feature, target, value):
+        return self.core.override_belief(feature, target, value)
+
+    def forget_belief(self, feature, target=None):
+        return self.core.forget_belief(feature, target)
+
+    def causal_snapshot(self):
+        return self.core.causal_snapshot()
+
+    def restore_causal(self, snap):
+        return self.core.restore_causal(snap)
+
     # -- self-inspection -------------------------------------------------
-    def graph(self, threshold=0.01):
-        """Explicit DAG over the observational matrix (nodes = features)."""
-        return self.core.build_graph(threshold)
+    def graph(self, threshold=0.01, use_do=False):
+        """Explicit DAG over a matrix (nodes = features).
+
+        ``use_do=False`` builds it from ``C_obs`` (association);
+        ``use_do=True`` builds it from ``C_do`` (directed effects).
+        """
+        return self.core.build_graph(threshold, use_do=use_do)
 
     def rung_weights(self):
         """How much each rung currently carries."""

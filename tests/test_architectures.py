@@ -236,11 +236,12 @@ def test_arch_d_do_matrix_writes():
 
 
 def test_arch_d_do_disabled():
-    layer = ArchD_STDP_Linear(16, 8, num_tasks=2, do_self_intervention=False)
+    layer = ArchD_STDP_Linear(16, 8, num_tasks=2, do_self_intervention=False,
+                              auto_counterfactual=False)
     layer.train()
     for _ in range(10):
         _train_step(layer, _cx(4, 16))
-    # C_do stays exactly zero when interventional path is off.
+    # C_do stays exactly zero when both interventional paths are off.
     assert layer.C_do_real.abs().sum() == 0
 
 
@@ -263,7 +264,7 @@ def test_arch_d_C_capped():
 
 
 def test_arch_d_commit_domain_needs_two():
-    layer = ArchD_STDP_Linear(16, 8, num_tasks=2)
+    layer = ArchD_STDP_Linear(16, 8, num_tasks=2, auto_commit_domain=False)
     layer.train()
     for _ in range(10):
         _train_step(layer, _cx(4, 16))

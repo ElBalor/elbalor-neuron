@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "elbalor-neuron"
-version = "0.2.6"
+version = "0.2.14"
 description = "Complex-valued metabolic neuron with phase-space conservation, Complex-STDP memory and direction-preserving gradient reserve."
 readme = "README.md"
 requires-python = ">=3.9"

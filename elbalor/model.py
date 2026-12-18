@@ -7,6 +7,15 @@ from .architecture_d import ArchD_STDP_Linear
 
 
 class ArchD_MLP(nn.Module):
+    def _apply(self, fn, recurse=True):
+        out = super()._apply(fn, recurse)
+        for _h in getattr(self, "heads", []):
+            _h.to(torch.float32)
+        for _name, _buf in list(self._buffers.items()):
+            if torch.is_floating_point(_buf):
+                self._buffers[_name] = _buf.to(torch.float32)
+        return out
+
     def __init__(self, input_dim=784, hidden_dims=(256, 256),
                  output_dim=10, num_tasks=None, p_min=0.0,
                  task_bias_mode="fixed",
@@ -65,14 +74,15 @@ class ArchD_MLP(nn.Module):
     # Forward
     # ─────────────────────────────────────────────────────────
     def forward(self, x, task_idx=0):
-        x = torch.complex(x, torch.zeros_like(x))
+        in_dtype = x.dtype
+        x = torch.complex(x.float(), torch.zeros_like(x, dtype=torch.float32))
         h = self.fc1(x, task_idx)
         h = self.fc2(h, task_idx)
         h = torch.cat([h.real, h.imag], dim=-1)
 
         if self.task_bias_mode == "fixed":
-            return self.heads[task_idx](h)
-        return self.heads[0](h)
+            return self.heads[task_idx](h).to(in_dtype)
+        return self.heads[0](h).to(in_dtype)
 
     # ─────────────────────────────────────────────────────────
     # Optimizer parameter set

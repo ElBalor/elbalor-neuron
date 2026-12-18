@@ -44,7 +44,8 @@ class NecroComplexLinear(nn.Module):
 
         if self.training:
             permeability = 1.0 - torch.tanh(self.thermal_mag / self.tau_freeze)
-            z.register_hook(lambda grad: grad * permeability.unsqueeze(0))
+            if z.requires_grad:
+                z.register_hook(lambda grad: grad * permeability.unsqueeze(0))
 
         a = NecroComplexActivation.apply(z, self.thermal_phase)
 

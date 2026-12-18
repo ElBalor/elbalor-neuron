@@ -250,7 +250,8 @@ class ArchD_Conv2d(nn.Module):
                 )
                 return accepted
 
-            z.register_hook(hook)
+            if z.requires_grad:
+                z.register_hook(hook)
 
         return a
 

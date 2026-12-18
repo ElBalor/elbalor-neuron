@@ -169,13 +169,15 @@ def test_obs_and_do_diverge():
 
 def test_no_intervention_keeps_do_zero():
     """
-    Control. With do_self_intervention=False the interventional path
-    never runs, so C_do stays exactly zero. This confirms the previous
-    test's difference is caused by the intervention, not numerical drift.
+    Control. With do_self_intervention=False and auto_counterfactual=False
+    the interventional paths never run, so C_do stays exactly zero. This
+    confirms the previous test's difference is caused by the intervention,
+    not numerical drift.
     """
     torch.manual_seed(0)
     layer = ArchD_STDP_Linear(16, 32, num_tasks=3,
-                              do_self_intervention=False)
+                              do_self_intervention=False,
+                              auto_counterfactual=False)
     layer.train()
     x = _cx(8, 16)
 
@@ -206,10 +208,13 @@ def test_intervention_fraction_affects_do():
     def _C_do(fraction):
         torch.manual_seed(0)
         layer = ArchD_STDP_Linear(
-            16, 32, num_tasks=3,
-            do_self_intervention=True,
-            intervention_fraction=fraction,
-        )
+                16, 32, num_tasks=3,
+                do_self_intervention=True,
+                intervention_fraction=fraction,
+                # Isolate the self-intervention knob: the forward-time
+                # counterfactual write does not use intervention_fraction.
+                auto_counterfactual=False,
+            )
         layer.train()
         x = _cx(8, 16)
         for _ in range(30):

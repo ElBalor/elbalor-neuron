@@ -1,0 +1,119 @@
+{
+  "confounding": [
+    {
+      "query": "do(A) -> Y",
+      "true": 0.0,
+      "association": 1.0,
+      "neuron_old": 2.940494396860566e-06,
+      "neuron_new": 0.00445377968656286,
+      "n_seeds": 5
+    },
+    {
+      "query": "do(Z) -> Y",
+      "true": 1.0,
+      "association": 1.0,
+      "neuron_old": 2.4479197835842454e-06,
+      "neuron_new": 1.0000000708445391,
+      "n_seeds": 5
+    },
+    {
+      "query": "do(Z) -> A",
+      "true": 1.0,
+      "association": 1.0,
+      "neuron_old": 2.3637352488233896e-06,
+      "neuron_new": 1.0000000708445391,
+      "n_seeds": 5
+    }
+  ],
+  "chain": [
+    {
+      "query": "do(X) -> Y",
+      "true": 1.0,
+      "association": 1.0,
+      "neuron_old": 2.3637352488233896e-06,
+      "neuron_new": 1.0000000708445391,
+      "n_seeds": 5
+    },
+    {
+      "query": "do(Y) -> M",
+      "true": 1.0,
+      "association": 1.0,
+      "neuron_old": 2.940494396860566e-06,
+      "neuron_new": 1.0000000708445391,
+      "n_seeds": 5
+    },
+    {
+      "query": "do(X) -> M",
+      "true": 1.0,
+      "association": 1.0,
+      "neuron_old": 2.4479197835842454e-06,
+      "neuron_new": 1.0000000708445391,
+      "n_seeds": 5
+    },
+    {
+      "query": "do(Y) -> X",
+      "true": 0.0,
+      "association": 1.0,
+      "neuron_old": 2.3637353298985305e-06,
+      "neuron_new": 0.00445377968656286,
+      "n_seeds": 5
+    },
+    {
+      "query": "do(M) -> Y",
+      "true": 0.0,
+      "association": 1.0,
+      "neuron_old": 2.9404943157854247e-06,
+      "neuron_new": -0.0013147068893090911,
+      "n_seeds": 5
+    },
+    {
+      "query": "do(M) -> X",
+      "true": 0.0,
+      "association": 1.0,
+      "neuron_old": 2.4479197565591984e-06,
+      "neuron_new": -0.0013147068893090911,
+      "n_seeds": 5
+    }
+  ],
+  "mae_all_queries": {
+    "association": 0.4444444444444444,
+    "neuron_old_self_intervention": 0.5555553476488153,
+    "neuron_new_record_intervention": 0.008375730647529061
+  },
+  "causal_graph_chain_C_do": [
+    {
+      "from": "X",
+      "to": "Y",
+      "weight": 1.0,
+      "phase": 0.0
+    },
+    {
+      "from": "X",
+      "to": "M",
+      "weight": 1.0,
+      "phase": 0.0
+    },
+    {
+      "from": "Y",
+      "to": "M",
+      "weight": 1.0,
+      "phase": 0.0
+    }
+  ],
+  "counterfactual": {
+    "task": "counterfactual",
+    "question": "X -> Y = 0.8 X + N(0, 0.3); do(X = 1) for each observed unit",
+    "slope_learned_C_do_X_Y": 0.7656999826431274,
+    "mae_activation_true": 0.04440471902489662,
+    "mae_activation_rung2_population": 0.22650247812271118,
+    "mae_activation_observational": 0.7991692423820496,
+    "calibration_g1": 0.8413447141647339
+  },
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ]
+}

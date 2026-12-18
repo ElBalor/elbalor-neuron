@@ -96,6 +96,46 @@ stored in the same matrices it reasons with.
 Rung 3 is Pearl's abduction–action–prediction:
 `U = y_obs − f_obs(a_obs)`, then `y_cf = f_do(a_do) + U`.
 
+### Directed causal memory from real experiments (0.2.7)
+
+The self-intervention write inside `forward` is a symmetric rank-1 Hebbian
+update: its real part cannot tell cause from effect, and on a controlled
+benchmark it scored worse than plain association (MAE 0.556 vs 0.444).
+0.2.7 adds the path that works: record a real experiment and read the
+directed total effect back.
+
+```python
+layer.record_intervention(x_obs, x_do, feature)   # do(feature = value)
+layer.intervene(activation_real, feature, value)  # rung 2 / rung 3 readout
+layer.override_belief(feature, target, value)     # a do_test won
+layer.forget_belief(feature, target=None)         # erase a wrong belief
+snap = layer.causal_snapshot()                    # before a risky experiment
+layer.restore_causal(snap)                        # rollback
+```
+
+`record_intervention` writes `C_do[feature, :] = d E[m | do(feature)] / d E[m_feature]`
+(diagonal 1, non-descendants 0). `intervene` reads it as
+`m + (value - m_feature) * C_do[feature]`: with observed units that is the
+rung-3 counterfactual, with observational means it is the rung-2 average.
+`CausalGraph` (`build_graph(use_do=True)`) now shows real direction from the
+row/column asymmetry. The same methods are exposed on `ElbalorNeuron` (the
+QSA-shaped wrapper) and pass through to its core; `graph(use_do=True)` there
+too.
+
+Benchmark (`benchmarks/bench_causal_rungs.py`, 5 seeds, 4 epochs, 3 binary
+queries x 2 tasks + counterfactual):
+
+| arm | MAE over 9 do-queries |
+|---|---|
+| association baseline | 0.444 |
+| neuron 0.2.6 self-intervention | 0.556 |
+| neuron 0.2.7 `record_intervention` | **0.008** |
+
+Chain graph from `C_do`: `X -> Y`, `X -> M`, `Y -> M` at weight 1.000, no
+reverse edges. Counterfactual (`X -> Y = 0.8 X + N(0, 0.3)`): activation MAE
+0.044 vs 0.227 for the population do-prediction and 0.799 for the
+observational prediction. The old self-intervention path is unchanged.
+
 ## The ALS gate
 
 Adaptive Leaky Spiking on the complex magnitude. A neuron that fires often raises
@@ -305,3 +345,62 @@ full capture-release-step cycle on `ArchD_MLP` modifying nothing but gradients.
 ## License
 
 MIT © Eric Yaka (Elbàlor, The Digital Necromancer)
+
+## Graft helper (0.2.10)
+
+`elbalor` now ships a helper to bolt `ArchD_MLP` onto a frozen decoder
+model as an additive residual branch, mirroring how Phantom Gate and the
+complex QSA graft attach (top N layers, small init, params saved
+separately). The architecture itself is unchanged; this is glue.
+
+```python
+from elbalor import (apply_archd_mlp_branch, save_archd_branch,
+                    load_archd_branch, archd_param_report)
+
+branches = apply_archd_mlp_branch(model, num_upper_layers=4)
+print(archd_param_report(branches))
+
+save_archd_branch(branches, "merged/")
+branches = load_archd_branch(model, "merged/")
+```
+
+The branch is not a child of `model`, so add its parameters to the
+optimizer by hand, and call `branch.train(model.training)` when the model
+mode changes (the helper does this inside the forward hook).
+
+## Half precision (0.2.11)
+
+ArchD now runs safely under mixed precision (fp16/bf16): the complex core
+input is cast to float32 complex before the matmul, and `C_proj_in`,
+`C_proj_out`, the heads, and **all state buffers** (`thermal_mag`,
+`C_real`, `C_do_real`, `phase_mem`, etc.) stay in float32. The complex
+state itself was already protected by `ComplexStateModule`. No architecture
+change.
+
+```python
+# works on T4 (fp16) and Ampere+ (bf16)
+model.half()
+br = apply_archd_mlp_branch(model, num_upper_layers=4)
+```
+
+## Published packages
+
+Five packages make up the stack: `necrograft`, `mirror-dimension`,
+`qsa-attention`, `elbalor-neuron`, `phantom-gate`. Jervis and Nematron
+are models, not packages.
+
+## Forward-time counterfactual (0.2.14)
+
+Rung 3 now runs inside the neuron's own `forward()`. On each learning forward
+(training, or eval when `inference_learning` is on), `ArchD_STDP_Linear` does
+Pearl's three steps on the activation that just flowed through it:
+
+1. Abduction: residual `U = y_obs - f_obs(a_obs)` from `C_obs`.
+2. Action: `do(feature = value)` on the most active unit.
+3. Prediction: `y_cf = f_do(a_do) + U` from `C_do`.
+
+The counterfactual error is written into `C_do` (and `C_struct` via the domain
+commit). A strong relative error overrides the strongest belief row toward the
+measured direction. The work uses only the small memory subspace and the
+existing projections: no second full-width projection and no autograd graph, so
+activation memory stays flat. `auto_counterfactual=False` turns it off.
